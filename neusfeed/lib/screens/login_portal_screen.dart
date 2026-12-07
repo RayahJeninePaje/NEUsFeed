@@ -25,8 +25,8 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _idNumberController = TextEditingController();
-  final _emailController = TextEditingController(text: 'admin.cics@neu.edu.ph');
-  final _passwordController = TextEditingController(text: 'CICSAdmin@2026');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -60,10 +60,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
   }
 
   bool _isAuthorizedAdminEmail(String email) {
-    final lower = email.toLowerCase();
-    return lower.startsWith('admin') ||
-        lower.startsWith('cics') ||
-        lower.startsWith('dean');
+    return email.endsWith('@neu.edu.ph');
   }
 
   String _formatNameFromEmail(String email) {
@@ -79,31 +76,25 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
     setState(() {
       _selectedRole = role;
       _authError = null;
-      if (!_isSignUp) {
-        if (role == UserRole.admin) {
-          _emailController.text = 'admin.cics@neu.edu.ph';
-          _passwordController.text = 'CICSAdmin@2026';
-        } else {
-          _emailController.text = 'juan.delacruz@neu.edu.ph';
-          _passwordController.text = 'Student@2026';
-        }
+      if (role == UserRole.admin && _isSignUp) {
+        _isSignUp = false;
+        _fullNameController.clear();
+        _idNumberController.clear();
+        _confirmPasswordController.clear();
       }
     });
   }
 
   void _toggleAuthMode() {
+    if (_selectedRole == UserRole.admin) return;
     setState(() {
       _isSignUp = !_isSignUp;
       _authError = null;
-      if (_isSignUp) {
-        _fullNameController.clear();
-        _idNumberController.clear();
-        _emailController.clear();
-        _passwordController.clear();
-        _confirmPasswordController.clear();
-      } else {
-        _switchRole(_selectedRole);
-      }
+      _fullNameController.clear();
+      _idNumberController.clear();
+      _emailController.clear();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
     });
   }
 
@@ -167,15 +158,16 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
     if (_selectedRole == UserRole.admin && !_isAuthorizedAdminEmail(email)) {
       setState(() {
         _authError =
-            'Access Denied: Only authorized CICS officer emails (admin/cics/dean) can access Administrator mode.';
+            'Access Denied: Only official @neu.edu.ph accounts can access Administrator mode.';
       });
       return;
     }
 
-    if (_selectedRole == UserRole.student && _isAuthorizedAdminEmail(email)) {
+    if (_isSignUp && _selectedRole == UserRole.admin) {
       setState(() {
+        _isSignUp = false;
         _authError =
-            'Administrator account detected. Please select the Administrator tab.';
+            'Administrator sign-up is disabled. Please sign in with your institutional account.';
       });
       return;
     }
@@ -183,8 +175,8 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      if (_isSignUp) {
-        // 1. CREATE REAL FIREBASE AUTH USER
+      if (_isSignUp && _selectedRole == UserRole.student) {
+        // 1. CREATE REAL FIREBASE AUTH USER (STUDENT ONLY)
         final credential = await _auth.createUserWithEmailAndPassword(
           email: email,
           password: password,
@@ -199,7 +191,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
           email: email,
           fallbackName: fullName,
           fallbackId: idNumber,
-          requestedRole: _selectedRole,
+          requestedRole: UserRole.student,
         );
 
         if (mounted) {
@@ -210,37 +202,17 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
       }
 
       // 2. SIGN IN EXISTING FIREBASE AUTH USER
-      UserCredential credential;
-      try {
-        credential = await _auth.signInWithEmailAndPassword(
-          email: email,
-          password: password,
-        );
-      } on FirebaseAuthException catch (e) {
-        // Auto-provision the 2 built-in demo accounts on first login if not yet created in Firebase Auth
-        final isDemoAccount = (email == 'admin.cics@neu.edu.ph' &&
-                password == 'CICSAdmin@2026') ||
-            (email == 'juan.delacruz@neu.edu.ph' && password == 'Student@2026');
-
-        if (isDemoAccount &&
-            (e.code == 'user-not-found' || e.code == 'invalid-credential')) {
-          credential = await _auth.createUserWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-        } else {
-          rethrow;
-        }
-      }
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
       final defaultName = credential.user?.displayName?.isNotEmpty == true
           ? credential.user!.displayName!
-          : (email == 'admin.cics@neu.edu.ph'
-              ? 'CICS Department Administrator'
-              : _formatNameFromEmail(email));
+          : _formatNameFromEmail(email);
 
       final defaultId =
-          _selectedRole == UserRole.admin ? 'CICS-EMP-014' : '23-10482-915';
+          _selectedRole == UserRole.admin ? 'CICS-EMP-001' : '23-00000-000';
 
       final session = await _loadOrCreateFirestoreProfile(
         email: email,
@@ -278,7 +250,9 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
           message = 'Incorrect email or password for $email.';
           break;
         case 'user-not-found':
-          message = 'No account found for $email. Please click Sign Up first.';
+          message = _selectedRole == UserRole.admin
+              ? 'No administrator account found for $email. Use Sign in with NEU Google Account or contact CICS IT.'
+              : 'No account found for $email. Please click Sign Up first.';
           break;
         case 'weak-password':
           message = 'Password is too weak. Use at least 6 characters.';
@@ -316,12 +290,10 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
       UserCredential userCredential;
 
       if (kIsWeb) {
-        // Direct Firebase Auth Google Popup for Web (no extra Client ID meta tag needed)
         final googleProvider = GoogleAuthProvider();
         googleProvider.setCustomParameters({'hd': 'neu.edu.ph'});
         userCredential = await _auth.signInWithPopup(googleProvider);
       } else {
-        // Mobile (Android / iOS) Google Sign-In + Firebase Auth Credential
         await _googleSignIn.signOut();
         final GoogleSignInAccount? account = await _googleSignIn.signIn();
 
@@ -355,9 +327,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
         return;
       }
 
-      final resolvedRole = _isAuthorizedAdminEmail(email)
-          ? UserRole.admin
-          : _selectedRole;
+      final resolvedRole = _selectedRole;
 
       final displayName = (firebaseUser?.displayName != null &&
               firebaseUser!.displayName!.trim().isNotEmpty)
@@ -368,7 +338,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
         email: email,
         fallbackName: displayName,
         fallbackId:
-            resolvedRole == UserRole.admin ? 'CICS-EMP-014' : '23-10482-915',
+            resolvedRole == UserRole.admin ? 'CICS-EMP-001' : '23-00000-000',
         requestedRole: resolvedRole,
       );
 
@@ -471,6 +441,9 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool showSignUpFields =
+        _isSignUp && _selectedRole == UserRole.student;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F8),
       body: SafeArea(
@@ -571,8 +544,8 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       ),
                     ],
 
-                    // EXTRA SIGN-UP FIELDS FOR NEW USERS
-                    if (_isSignUp) ...[
+                    // EXTRA SIGN-UP FIELDS FOR NEW STUDENT USERS ONLY
+                    if (showSignUpFields) ...[
                       _fieldLabel('FULL NAME'),
                       const SizedBox(height: 8),
                       TextFormField(
@@ -580,10 +553,10 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                         textCapitalization: TextCapitalization.words,
                         style: const TextStyle(fontSize: 14),
                         decoration: _fieldDecoration(
-                          hintText: '',
+                          hintText: 'Juan Dela Cruz',
                         ),
                         validator: (value) {
-                          if (!_isSignUp) return null;
+                          if (!showSignUpFields) return null;
                           if (value == null || value.trim().length < 3) {
                             return 'Full name is required.';
                           }
@@ -592,24 +565,18 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      _fieldLabel(
-                        _selectedRole == UserRole.student
-                            ? 'STUDENT NUMBER'
-                            : 'EMPLOYEE ID NUMBER',
-                      ),
+                      _fieldLabel('STUDENT NUMBER'),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _idNumberController,
                         style: const TextStyle(fontSize: 14),
                         decoration: _fieldDecoration(
-                          hintText: _selectedRole == UserRole.student
-                              ? ''
-                              : '',
+                          hintText: '23-12345-678',
                         ),
                         validator: (value) {
-                          if (!_isSignUp) return null;
+                          if (!showSignUpFields) return null;
                           if (value == null || value.trim().isEmpty) {
-                            return 'ID number is required.';
+                            return 'Student number is required.';
                           }
                           return null;
                         },
@@ -624,7 +591,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       keyboardType: TextInputType.emailAddress,
                       style: const TextStyle(fontSize: 14),
                       decoration: _fieldDecoration(
-                        hintText: '',
+                        hintText: 'name@neu.edu.ph',
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -649,7 +616,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       obscureText: _obscurePassword,
                       style: const TextStyle(fontSize: 14),
                       decoration: _fieldDecoration(
-                        hintText: '',
+                        hintText: '••••••••',
                         suffixIcon: IconButton(
                           icon: Icon(
                             _obscurePassword
@@ -676,7 +643,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       },
                     ),
 
-                    if (_isSignUp) ...[
+                    if (showSignUpFields) ...[
                       const SizedBox(height: 16),
                       _fieldLabel('CONFIRM PASSWORD'),
                       const SizedBox(height: 8),
@@ -685,7 +652,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                         obscureText: _obscureConfirmPassword,
                         style: const TextStyle(fontSize: 14),
                         decoration: _fieldDecoration(
-                          hintText: '',
+                          hintText: '••••••••',
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscureConfirmPassword
@@ -703,7 +670,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                           ),
                         ),
                         validator: (value) {
-                          if (!_isSignUp) return null;
+                          if (!showSignUpFields) return null;
                           if (value != _passwordController.text) {
                             return 'Passwords do not match.';
                           }
@@ -712,7 +679,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                       ),
                     ],
 
-                    if (!_isSignUp) ...[
+                    if (!showSignUpFields) ...[
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -780,7 +747,7 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    _isSignUp
+                                    showSignUpFields
                                         ? 'Create Account & Sign In'
                                         : 'Sign In to Portal',
                                     style: const TextStyle(
@@ -794,34 +761,36 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 14),
 
-                    // SIGN UP / SIGN IN TOGGLE LINK
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _isSignUp
-                              ? 'Already have an account? '
-                              : 'New user? ',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: _toggleAuthMode,
-                          child: Text(
-                            _isSignUp ? 'Sign In' : 'Sign Up',
-                            style: const TextStyle(
+                    // SIGN UP / SIGN IN TOGGLE LINK (STUDENT ONLY)
+                    if (_selectedRole == UserRole.student) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            showSignUpFields
+                                ? 'Already have an account? '
+                                : 'New user? ',
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: _goldLink,
-                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade700,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                          GestureDetector(
+                            onTap: _toggleAuthMode,
+                            child: Text(
+                              showSignUpFields ? 'Sign In' : 'Sign Up',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: _goldLink,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     Row(
@@ -877,41 +846,12 @@ class _LoginPortalScreenState extends State<LoginPortalScreen> {
                                   const Text(
                                     'Sign in with NEU Google Account',
                                     style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
                               ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    Text(
-                      'Having trouble signing in?',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    GestureDetector(
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'CICS & NEU IT Support Helpdesk: cics.support@neu.edu.ph',
-                            ),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        'Contact University IT Support',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _goldLink,
-                          fontWeight: FontWeight.w600,
-                        ),
                       ),
                     ),
                   ],
@@ -947,13 +887,13 @@ class _RolePillOption extends StatelessWidget {
           color: isSelected ? const Color(0xFF081E3F) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
-        alignment: Alignment.center,
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isSelected ? Colors.white : Colors.grey.shade700,
+            color: isSelected ? Colors.white : Colors.blueGrey.shade700,
           ),
         ),
       ),

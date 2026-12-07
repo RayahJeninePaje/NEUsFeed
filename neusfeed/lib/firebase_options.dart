@@ -29,38 +29,43 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCajr4NaRE0_QTOULq4v0gcewdf7LBWyqQ',
-    appId: '1:346418554765:web:82d6b38df8d43026caffc4',
-    messagingSenderId: '346418554765',
-    projectId: 'neusfeed-portal-e2a19',
-    authDomain: 'neusfeed-portal-e2a19.firebaseapp.com',
-    storageBucket: 'neusfeed-portal-e2a19.firebasestorage.app',
-    measurementId: 'G-T5WZVP5D8F',
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+    apiKey: "AIzaSyCajr4NaREO_QTOULq4v0gcewdf7LBWyqQ",
+    authDomain: "neusfeed-portal-e2a19.firebaseapp.com",
+    projectId: "neusfeed-portal-e2a19",
+    storageBucket: "neusfeed-portal-e2a19.firebasestorage.app",
+    messagingSenderId: "346418554765",
+    appId: "1:346418554765:web:82d6b38df8d43026caffc4",
+    measurementId: "G-T5WZVP5D8F"
+
 );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAgslKdXuSTuKHFgch6wwP49CTH4vaiEaE',
-    appId: '1:859272904804:web:9d0264da69354abc0c9f71',
-    messagingSenderId: '859272904804',
-    projectId: 'cics-portal',
-    storageBucket: 'cics-portal.firebasestorage.app',
+    apiKey: "AIzaSyCajr4NaREO_QTOULq4v0gcewdf7LBWyqQ",
+    authDomain: "neusfeed-portal-e2a19.firebaseapp.com",
+    projectId: "neusfeed-portal-e2a19",
+    storageBucket: "neusfeed-portal-e2a19.firebasestorage.app",
+    messagingSenderId: "346418554765",
+    appId: "1:346418554765:web:82d6b38df8d43026caffc4",
+    measurementId: "G-T5WZVP5D8F"
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAgslKdXuSTuKHFgch6wwP49CTH4vaiEaE',
-    appId: '1:859272904804:web:9d0264da69354abc0c9f71',
-    messagingSenderId: '859272904804',
-    projectId: 'cics-portal',
-    storageBucket: 'cics-portal.firebasestorage.app',
-    iosBundleId: 'com.example.neusfeed',
+    apiKey: "AIzaSyCajr4NaREO_QTOULq4v0gcewdf7LBWyqQ",
+    authDomain: "neusfeed-portal-e2a19.firebaseapp.com",
+    projectId: "neusfeed-portal-e2a19",
+    storageBucket: "neusfeed-portal-e2a19.firebasestorage.app",
+    messagingSenderId: "346418554765",
+    appId: "1:346418554765:web:82d6b38df8d43026caffc4",
+    measurementId: "G-T5WZVP5D8F"
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyAgslKdXuSTuKHFgch6wwP49CTH4vaiEaE',
-    appId: '1:859272904804:web:9d0264da69354abc0c9f71',
-    messagingSenderId: '859272904804',
-    projectId: 'cics-portal',
-    storageBucket: 'cics-portal.firebasestorage.app',
-    iosBundleId: 'com.example.neusfeed',
+    apiKey: "AIzaSyCajr4NaREO_QTOULq4v0gcewdf7LBWyqQ",
+    authDomain: "neusfeed-portal-e2a19.firebaseapp.com",
+    projectId: "neusfeed-portal-e2a19",
+    storageBucket: "neusfeed-portal-e2a19.firebasestorage.app",
+    messagingSenderId: "346418554765",
+    appId: "1:346418554765:web:82d6b38df8d43026caffc4",
   );
 }
