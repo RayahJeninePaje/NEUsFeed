@@ -173,12 +173,16 @@ class AnnouncementRepository extends ChangeNotifier {
       allAnnouncements.where((a) => a.isDraft).toList();
 
   List<Announcement> announcementsForSession(UserSession session) {
-    final list = allAnnouncements;
     if (session.role == UserRole.admin) {
-      return list;
+      return allAnnouncements;
     }
-    return list.where((a) {
+
+    return allAnnouncements.where((a) {
       if (!a.isPublished) return false;
+      if (session.enrolledProgram == null ||
+          session.enrolledProgram == CICSProgramCategory.allCics) {
+        return true;
+      }
       return a.programCategory == CICSProgramCategory.allCics ||
           a.programCategory == session.enrolledProgram;
     }).toList();
@@ -383,7 +387,7 @@ class AnnouncementRepository extends ChangeNotifier {
         'content':
             'All graduating BSIT, BSCS, BSIS, and BSEMC candidates are advised to submit their finalized hardbound manuscripts and endorsement forms at the CICS Dean’s Office on or before Friday, 5:00 PM.\n\nPlease ensure your adviser’s signature is affixed prior to submission.',
         'department': kCollegeDepartment,
-        'author': ' ',
+        'author': 'CICS Dean’s Office',
         'programCategory': CICSProgramCategory.allCics.code,
         'createdAt': Timestamp.fromDate(
           DateTime.now().subtract(const Duration(hours: 3)),
